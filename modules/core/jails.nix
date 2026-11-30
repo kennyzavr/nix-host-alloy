@@ -321,6 +321,9 @@
                     networkConfig = {
                       ConfigureWithoutCarrier = true;
                     };
+                    linkConfig = {
+                      RequiredForOnline = false;
+                    };
                   };
                 };
 

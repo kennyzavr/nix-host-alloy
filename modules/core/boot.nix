@@ -88,24 +88,28 @@
             ]) config.boot.files
           );
 
-          config.nixosModule = { config, ... }: {
-            assertions = [
+          config.nixosModule = { config, ... }: lib.mkMerge [
               {
-                assertion = host.boot.files == { } || config.boot.loader.supportsInitrdSecrets;
-                message = "[Alloy] Host '${name}': `boot.files` requires a bootloader that supports initrd secrets. Select a compatible bootloader or remove these files.";
+                assertions = [
+                  {
+                    assertion = host.boot.files == { } || config.boot.loader.supportsInitrdSecrets;
+                    message = "[Alloy] Host '${name}': `boot.files` requires a bootloader that supports initrd secrets. Select a compatible bootloader or remove these files.";
+                  }
+                ];
+
+                boot.initrd.enable = true;
+
+                boot.initrd.secrets = lib.mkMerge [
+                  (lib.mapAttrs' (
+                    factName: fact: lib.nameValuePair fact.path alloy.facts.${factName}.path
+                  ) host.boot.facts)
+                  (lib.mapAttrs' (_: file: lib.nameValuePair file.path file.source) host.boot.files)
+                ];
               }
-            ];
-
-            boot.initrd.enable = true;
-            boot.initrd.systemd.enable = true;
-
-            boot.initrd.secrets = lib.mkMerge [
-              (lib.mapAttrs' (
-                factName: fact: lib.nameValuePair fact.path alloy.facts.${factName}.path
-              ) host.boot.facts)
-              (lib.mapAttrs' (_: file: lib.nameValuePair file.path file.source) host.boot.files)
-            ];
-          };
+              (lib.optionalAttrs (lib.versionOlder lib.trivial.release "26.11") {
+                  boot.initrd.systemd.enable = true;
+              })
+          ];
         };
     in
     {
